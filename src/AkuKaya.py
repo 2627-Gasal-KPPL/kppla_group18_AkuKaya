@@ -11,6 +11,7 @@ MAX_AMOUNT = 1_000_000_000
 HELP_TEXT = """Available commands:
   add <amount> <category> [note]   Add an expense (add 15000 food lunch)
   list                             Show all expenses
+  total                            Show the total of all expenses
   help                             Show this help
   exit                             Close AkuKaya"""
 
@@ -121,6 +122,18 @@ def handle_list(args, expenses):
     print_table(list(enumerate(expenses, start=1)))
 
 
+def handle_total(args, expenses):
+    """total  -> R3."""
+    if args:
+        print("Usage: total")
+        return
+    if not expenses:
+        print("No expenses recorded yet.")
+        return
+    total = sum(e["amount"] for e in expenses)
+    print(f"Total: {format_rupiah(total)} ({len(expenses)} expenses)")
+
+
 def handle_help(args, expenses):
     """help  -> menampilkan daftar command."""
     print(HELP_TEXT)
@@ -131,6 +144,7 @@ def handle_help(args, expenses):
 COMMANDS = {
     "add": handle_add,
     "list": handle_list,
+    "total": handle_total,
     "help": handle_help,
 }
 
