@@ -1,12 +1,23 @@
+import json
+import os
 import sys
 from datetime import date
+from pathlib import Path
 
 # ---------------------------------------------------------------------------
 # Konstanta
 # ---------------------------------------------------------------------------
 
+# File data ada di root repository (satu tingkat di atas folder src/).
+# Dihitung dari lokasi file ini, jadi app bisa dijalankan dari folder mana pun.
+DATA_FILE = Path(__file__).resolve().parent.parent / "expenses.json"
+
 # Batas atas jumlah supaya input yang tidak masuk akal ditolak (edge case).
 MAX_AMOUNT = 1_000_000_000
+
+# Satu record pengeluaran wajib punya field berikut dengan tipe berikut.
+# Dipakai saat memvalidasi isi file JSON (lihat is_valid_record).
+RECORD_FIELDS = {"amount": int, "category": str, "note": str, "date": str}
 
 HELP_TEXT = """Available commands:
   add <amount> <category> [note]   Add an expense (add 15000 food lunch)
@@ -59,6 +70,71 @@ def print_table(expenses_with_number):
 
 
 # ---------------------------------------------------------------------------
+# Fungsi data: simpan dan muat (R5)
+# ---------------------------------------------------------------------------
+
+def is_valid_record(record):
+    """True jika satu record punya semua field dengan tipe yang benar."""
+    if not isinstance(record, dict):
+        return False
+    for field, field_type in RECORD_FIELDS.items():
+        # bool adalah subclass int di Python, jadi True/False harus ditolak
+        # secara eksplisit supaya {"amount": true} tidak dianggap angka.
+        if field not in record or isinstance(record[field], bool):
+            return False
+        if not isinstance(record[field], field_type):
+            return False
+    return True
+
+
+def load_expenses(path=DATA_FILE):
+    """Baca pengeluaran dari file JSON saat app dimulai (R5).
+
+    Tiga kemungkinan:
+      1. File belum ada       -> mulai dengan daftar kosong (pemakaian pertama).
+      2. File valid           -> kembalikan isinya.
+      3. File rusak/tidak sah -> pindahkan ke .bak (data lama tidak ditimpa),
+                                 beri peringatan, lalu mulai dengan daftar kosong.
+    """
+    if not path.exists():
+        return []
+
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        # Isi file harus berupa list, dan setiap itemnya record yang sah.
+        if isinstance(data, list) and all(is_valid_record(r) for r in data):
+            return data
+    except (json.JSONDecodeError, OSError):
+        pass  # jatuh ke penanganan file rusak di bawah
+
+    backup = path.with_suffix(".json.bak")
+    try:
+        os.replace(path, backup)
+        print(f"Warning: {path.name} is damaged. Saved a copy as {backup.name}. Starting empty.")
+    except OSError:
+        print(f"Warning: {path.name} is damaged. Starting empty.")
+    return []
+
+
+def save_expenses(expenses, path=DATA_FILE):
+    """Tulis seluruh daftar ke file JSON (R5). Return True jika berhasil.
+
+    Ditulis ke file sementara dulu, baru diganti ke file asli (os.replace).
+    Jadi kalau app mati di tengah penulisan, file lama tetap utuh.
+    """
+    temp = path.with_suffix(".json.tmp")
+    try:
+        with open(temp, "w", encoding="utf-8") as f:
+            json.dump(expenses, f, indent=2, ensure_ascii=False)
+        os.replace(temp, path)
+        return True
+    except OSError as error:
+        print(f"Could not save data: {error}")
+        return False
+
+
+# ---------------------------------------------------------------------------
 # Handler command
 # Setiap handler menerima `args` (teks setelah nama command) dan `expenses`.
 # Handler tidak pernah melempar error ke pengguna: semua input salah dijawab
@@ -83,7 +159,7 @@ def parse_amount(text):
 
 
 def handle_add(args, expenses):
-    """add <amount> <category> [note]  -> R1."""
+    """add <amount> <category> [note]  -> R1 (dan R5: langsung disimpan)."""
     # Pisah maksimal 3 bagian: jumlah, kategori, dan sisanya jadi keterangan.
     # Dengan begitu keterangan boleh lebih dari satu kata ("lunch with friends").
     parts = args.split(None, 2)
@@ -108,7 +184,13 @@ def handle_add(args, expenses):
         "date": date.today().isoformat(),  # format YYYY-MM-DD
     }
     expenses.append(expense)
-    print(f"Expense {len(expenses)} added: {format_rupiah(amount)} ({category}){note_suffix(note)}")
+
+    # Simpan setiap kali ada tambahan, supaya data aman walau app ditutup paksa.
+    if save_expenses(expenses):
+        print(f"Expense {len(expenses)} added: {format_rupiah(amount)} ({category}){note_suffix(note)}")
+    else:
+        # Simpan gagal: batalkan penambahan agar data di memori sama dengan file.
+        expenses.pop()
 
 
 def handle_list(args, expenses):
@@ -179,7 +261,7 @@ COMMANDS = {
 # ---------------------------------------------------------------------------
 
 def main():
-    expenses = []  # sementara hanya di memori; penyimpanan ke file menyusul (R5)
+    expenses = load_expenses()  # R5: muat data lama saat app dimulai
     print("AkuKaya - expense tracker")
     print("Type 'help' to see the commands.")
 
