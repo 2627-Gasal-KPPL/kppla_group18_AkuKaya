@@ -10,6 +10,7 @@ MAX_AMOUNT = 1_000_000_000
 
 HELP_TEXT = """Available commands:
   add <amount> <category> [note]   Add an expense (add 15000 food lunch)
+  list                             Show all expenses
   help                             Show this help
   exit                             Close AkuKaya"""
 
@@ -33,6 +34,26 @@ def note_suffix(note):
     Keterangan "-" berarti kosong, jadi tidak perlu ikut ditampilkan.
     """
     return "" if note == "-" else f" - {note}"
+
+
+def print_table(expenses_with_number):
+    """Cetak tabel pengeluaran.
+
+    expenses_with_number: list berisi pasangan (nomor, expense).
+    Nomor dibawa dari luar supaya hasil search dan filter tetap memakai nomor
+    aslinya di daftar lengkap, bukan nomor urut baru 1, 2, 3 yang membingungkan.
+    Nomor asli juga yang dipakai oleh command delete.
+    """
+    # Lebar kolom jumlah mengikuti angka terpanjang agar rata kanan rapi.
+    amount_width = max(len(format_rupiah(e["amount"])) for _, e in expenses_with_number)
+    amount_width = max(amount_width, len("Amount"))
+
+    print(f"{'No':>3}  {'Date':<10}  {'Category':<12}  {'Amount':>{amount_width}}  Note")
+    for number, e in expenses_with_number:
+        print(
+            f"{number:>3}  {e['date']:<10}  {e['category']:<12}  "
+            f"{format_rupiah(e['amount']):>{amount_width}}  {e['note']}"
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -88,6 +109,18 @@ def handle_add(args, expenses):
     print(f"Expense {len(expenses)} added: {format_rupiah(amount)} ({category}){note_suffix(note)}")
 
 
+def handle_list(args, expenses):
+    """list  -> R2."""
+    if args:
+        print("Usage: list")
+        return
+    if not expenses:
+        print("No expenses recorded yet.")
+        return
+    # enumerate(..., start=1) memberi nomor urut mulai dari 1.
+    print_table(list(enumerate(expenses, start=1)))
+
+
 def handle_help(args, expenses):
     """help  -> menampilkan daftar command."""
     print(HELP_TEXT)
@@ -97,6 +130,7 @@ def handle_help(args, expenses):
 # "exit" tidak ada di sini karena ditangani langsung oleh main loop.
 COMMANDS = {
     "add": handle_add,
+    "list": handle_list,
     "help": handle_help,
 }
 
