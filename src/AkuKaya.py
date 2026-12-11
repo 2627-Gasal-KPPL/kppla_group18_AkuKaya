@@ -12,6 +12,7 @@ HELP_TEXT = """Available commands:
   add <amount> <category> [note]   Add an expense (add 15000 food lunch)
   list                             Show all expenses
   total                            Show the total of all expenses
+  search <category>                Show expenses in one category (search food)
   help                             Show this help
   exit                             Close AkuKaya"""
 
@@ -134,6 +135,29 @@ def handle_total(args, expenses):
     print(f"Total: {format_rupiah(total)} ({len(expenses)} expenses)")
 
 
+def handle_search(args, expenses):
+    """search <category>  -> R4."""
+    # Kategori hanya satu kata, jadi argumen harus tepat satu potong.
+    parts = args.split()
+    if len(parts) != 1:
+        print("Usage: search <category>")
+        return
+
+    category = parts[0].lower()
+    # Simpan nomor asli (posisi di daftar lengkap) bersama datanya.
+    matches = [
+        (number, e)
+        for number, e in enumerate(expenses, start=1)
+        if e["category"] == category
+    ]
+
+    if not matches:
+        print(f"No expenses found in category: {category}")
+        return
+    print_table(matches)
+    print(f"{len(matches)} expense(s) in category '{category}'.")
+
+
 def handle_help(args, expenses):
     """help  -> menampilkan daftar command."""
     print(HELP_TEXT)
@@ -145,6 +169,7 @@ COMMANDS = {
     "add": handle_add,
     "list": handle_list,
     "total": handle_total,
+    "search": handle_search,
     "help": handle_help,
 }
 
