@@ -24,6 +24,7 @@ HELP_TEXT = """Available commands:
   list                             Show all expenses
   total                            Show the total of all expenses
   search <category>                Show expenses in one category (search food)
+  delete <number>                  Delete an expense by its number (delete 2)
   help                             Show this help
   exit                             Close AkuKaya"""
 
@@ -240,6 +241,45 @@ def handle_search(args, expenses):
     print(f"{len(matches)} expense(s) in category '{category}'.")
 
 
+def handle_delete(args, expenses):
+    """delete <number>  -> R6 (dan R5: perubahan langsung disimpan).
+
+    Urutan pengecekan (sesuai docs/04_design.md): argumen, daftar kosong,
+    bukan angka, nomor di luar daftar. Berhenti di error pertama dan
+    tidak ada yang dihapus kalau terjadi error.
+    """
+    parts = args.split()
+    if len(parts) != 1:
+        print("Usage: delete <number>")
+        return
+    if not expenses:
+        print("No expenses recorded yet.")
+        return
+
+    try:
+        number = int(parts[0])
+    except ValueError:
+        print("Please enter a number.")
+        return
+
+    # Nomor yang valid: 1 sampai jumlah pengeluaran. 0 dan negatif juga "tidak ada".
+    if not 1 <= number <= len(expenses):
+        print("Expense not found.")
+        return
+
+    # Nomor di layar mulai dari 1, sedangkan index list mulai dari 0.
+    removed = expenses.pop(number - 1)
+
+    if save_expenses(expenses):
+        print(
+            f"Expense {number} deleted: {format_rupiah(removed['amount'])} "
+            f"({removed['category']}){note_suffix(removed['note'])}"
+        )
+    else:
+        # Simpan gagal: kembalikan ke posisi semula agar data tetap sama dengan file.
+        expenses.insert(number - 1, removed)
+
+
 def handle_help(args, expenses):
     """help  -> menampilkan daftar command."""
     print(HELP_TEXT)
@@ -252,6 +292,7 @@ COMMANDS = {
     "list": handle_list,
     "total": handle_total,
     "search": handle_search,
+    "delete": handle_delete,
     "help": handle_help,
 }
 
