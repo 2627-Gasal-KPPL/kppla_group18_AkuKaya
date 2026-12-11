@@ -5,7 +5,7 @@ from datetime import date
 from pathlib import Path
 
 # ---------------------------------------------------------------------------
-# Konstanta
+# Konstanta 
 # ---------------------------------------------------------------------------
 
 # File data ada di root repository (satu tingkat di atas folder src/).
