@@ -1,11 +1,12 @@
 import json
 import os
+import re
 import sys
 from datetime import date
 from pathlib import Path
 
 # ---------------------------------------------------------------------------
-# Konstanta 
+# Konstanta
 # ---------------------------------------------------------------------------
 
 # File data ada di root repository (satu tingkat di atas folder src/).
@@ -19,11 +20,17 @@ MAX_AMOUNT = 1_000_000_000
 # Dipakai saat memvalidasi isi file JSON (lihat is_valid_record).
 RECORD_FIELDS = {"amount": int, "category": str, "note": str, "date": str}
 
+# Bentuk tanggal yang diterima command filter: tepat 4 angka, 2 angka, 2 angka.
+# Dipisah dari pengecekan kalender asli, yang dilakukan di parse_date.
+DATE_PATTERN = r"[0-9]{4}-[0-9]{2}-[0-9]{2}"
+
 HELP_TEXT = """Available commands:
   add <amount> <category> [note]   Add an expense (add 15000 food lunch)
   list                             Show all expenses
   total                            Show the total of all expenses
   search <category>                Show expenses in one category (search food)
+  filter <date> [end-date]         Show expenses on a date or in a date range
+                                   (filter 2026-12-01 2026-12-31)
   delete <number>                  Delete an expense by its number (delete 2)
   help                             Show this help
   exit                             Close AkuKaya"""
@@ -280,6 +287,66 @@ def handle_delete(args, expenses):
         expenses.insert(number - 1, removed)
 
 
+def parse_date(text):
+    """Periksa tanggal berformat YYYY-MM-DD, return (tanggal, error).
+
+    Dua tahap: bentuk teksnya harus pas 4-2-2 angka, lalu harus tanggal
+    yang benar-benar ada di kalender (2026-13-45 atau 2026-02-30 ditolak).
+    """
+    if not re.fullmatch(DATE_PATTERN, text):
+        return None, "Invalid date. Use the format YYYY-MM-DD."
+    try:
+        date.fromisoformat(text)
+    except ValueError:
+        return None, "Invalid date. Use the format YYYY-MM-DD."
+    return text, None
+
+
+def handle_filter(args, expenses):
+    """filter <date> [end-date]  -> R7.
+
+    Satu tanggal: hanya hari itu. Dua tanggal: dari tanggal pertama sampai
+    tanggal akhir, kedua hari ikut dihitung.
+    Urutan pengecekan: argumen, format tanggal, tanggal akhir sebelum awal.
+    """
+    parts = args.split()
+    if len(parts) not in (1, 2):
+        print("Usage: filter <date> [end-date]")
+        return
+
+    start, error = parse_date(parts[0])
+    if error:
+        print(error)
+        return
+
+    end = start  # satu tanggal = rentang yang awal dan akhirnya sama
+    if len(parts) == 2:
+        end, error = parse_date(parts[1])
+        if error:
+            print(error)
+            return
+        if end < start:
+            print("End date cannot be before the start date.")
+            return
+
+    # Tanggal disimpan sebagai teks YYYY-MM-DD, jadi membandingkannya sebagai
+    # teks hasilnya sama dengan membandingkan sebagai tanggal.
+    matches = [
+        (number, e)
+        for number, e in enumerate(expenses, start=1)
+        if start <= e["date"] <= end
+    ]
+
+    if not matches:
+        if len(parts) == 1:
+            print("No expenses found for that date.")
+        else:
+            print("No expenses found in that date range.")
+        return
+    print_table(matches)
+    print(f"{len(matches)} expense(s) found.")
+
+
 def handle_help(args, expenses):
     """help  -> menampilkan daftar command."""
     print(HELP_TEXT)
@@ -292,6 +359,7 @@ COMMANDS = {
     "list": handle_list,
     "total": handle_total,
     "search": handle_search,
+    "filter": handle_filter,
     "delete": handle_delete,
     "help": handle_help,
 }
