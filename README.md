@@ -43,3 +43,11 @@ Data is saved to `expenses.json` in the root of the repository after each change
 | `docs/03_use_case/` | Use case diagram and descriptions |
 | `docs/04_design.md` | Design |
 | `src/akukaya.py` | Code |
+
+## Live Demo
+
+https://drive.google.com/file/d/1AyTRuoSzNjbUXxS-UvL9v_wqKHp7UwJ9/view?usp=drive_link
+
+## File PPT
+
+https://drive.google.com/file/d/1PsQwTS6a6WDAAXZbyc9qoH_z4toStfz-/view?usp=drive_link
